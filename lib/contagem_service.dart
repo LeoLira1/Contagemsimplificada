@@ -292,14 +292,10 @@ class ContagemService {
         if (vistos.add(chave)) juntos.add(e);
       }
     }
-    juntos.sort((a, b) {
-      if (a.ehGondola != b.ehGondola) return a.ehGondola ? -1 : 1;
-      if (a.localNum != b.localNum) return a.localNum.compareTo(b.localNum);
-      if (a.faceOuColuna != b.faceOuColuna) {
-        return a.faceOuColuna.compareTo(b.faceOuColuna);
-      }
-      return a.andarOuNivel.compareTo(b.andarOuNivel);
-    });
+    // Na ordem da caminhada: loja (pelo mapa 3D) → barracão → galpão. O
+    // primeiro é o endereço em destaque no card e o que decide o grupo na aba
+    // Local; os outros vão para o "também em".
+    juntos.sort((a, b) => compararOrdemRota(a.ordemRota, b.ordemRota));
     return juntos;
   }
 
@@ -481,20 +477,45 @@ class ContagemService {
         FROM estoque_localizado
       ''';
       final rows = (await (await client.prepare(sql)).query()) as List<dynamic>;
-      return [
-        for (final dynamic row in rows)
-          if (row is Map<String, dynamic>)
-            EnderecoProduto(
-              produtoCodigo: _asString(row['produto_codigo']).trim(),
-              localTipo: _asString(row['local_tipo']).trim() == 'gondola'
-                  ? 'gondola'
-                  : 'estante',
-              localNum: _asInt(row['local_num']),
-              faceOuColuna: _asInt(row['face_ou_coluna']),
-              andarOuNivel: _asInt(row['andar_ou_nivel']),
-              quantidade: _asDouble(row['quantidade']),
-            ),
-      ];
+      // Rótulo de cada palete do barracão ("BAR-07"): em estoque_localizado o
+      // local_num do barracão é o id de barracao_enderecos, não o rótulo.
+      final rotulosBarracao = <int, String>{};
+      try {
+        final rotulos = (await (await client
+                .prepare('SELECT id, rotulo FROM barracao_enderecos'))
+            .query()) as List<dynamic>;
+        for (final dynamic row in rotulos) {
+          if (row is! Map<String, dynamic>) continue;
+          rotulosBarracao[_asInt(row['id'])] = _asString(row['rotulo']).trim();
+        }
+      } catch (_) {
+        // Banco sem o barracão: o endereço mostra o id.
+      }
+      final enderecos = <EnderecoProduto>[];
+      for (final dynamic row in rows) {
+        if (row is! Map<String, dynamic>) continue;
+        // O local_tipo vai como está: galpão e barracão NÃO são estantes.
+        // Tratá-los como estante fazia o rack 121 do galpão, nível 3, virar
+        // "P121·16" pela regra dos paletes da loja (101+).
+        final tipo = _asString(row['local_tipo']).trim().toLowerCase();
+        final localTipo = switch (tipo) {
+          'gondola' => 'gondola',
+          localGalpao => localGalpao,
+          localBarracao => localBarracao,
+          _ => 'estante',
+        };
+        final localNum = _asInt(row['local_num']);
+        enderecos.add(EnderecoProduto(
+          produtoCodigo: _asString(row['produto_codigo']).trim(),
+          localTipo: localTipo,
+          localNum: localNum,
+          faceOuColuna: _asInt(row['face_ou_coluna']),
+          andarOuNivel: _asInt(row['andar_ou_nivel']),
+          quantidade: _asDouble(row['quantidade']),
+          rotulo: localTipo == localBarracao ? rotulosBarracao[localNum] : null,
+        ));
+      }
+      return enderecos;
     } catch (_) {
       // Banco sem as tabelas do app Gôndolas: a contagem funciona sem
       // endereço, apenas sem as duas linhas do meio do card.

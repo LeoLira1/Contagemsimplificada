@@ -132,9 +132,16 @@ O app exige rede para trabalhar, e diz isso na cara quando ela falta.
 
 Na barra de controles dá para alternar entre **Pendentes** e **Conferidos**, e
 entre agrupar por **Categoria** (a ordem do dashboard) ou por **Local** — esta
-segunda é a que segue o caminho de quem anda pela loja, conferindo um corredor
-inteiro antes de ir para o próximo. A busca aceita nome, código e também
-endereço: digitar `E5` filtra tudo que está na estante 5.
+segunda é a que segue o caminho de quem anda pela loja. Por **Local** a lista
+vem em três grupos, nesta ordem: **LOJA** (gôndolas, estantes, expositores,
+paletes e ilha, na ordem da caminhada a partir da entrada — `caminhadaLoja`, a
+mesma da `rota_de_contagem` do MCP), **BARRACÃO** (por palete) e **GALPÃO**
+(por posição, do rack de cima para o de baixo). O produto entra no grupo do
+primeiro endereço, e os outros aparecem no "também em". Rack do galpão aparece
+como `Galpão · posição 121 · nível 3` e palete do barracão como
+`Barracão · BAR-07` — nunca como estante nem como palete `P` da loja. A busca
+aceita nome, código e também endereço: digitar `E5` filtra tudo que está na
+estante 5.
 
 As credenciais ficam só no aparelho (`shared_preferences`), nunca no
 repositório.
@@ -155,7 +162,8 @@ gera APK e publica uma release.
 ### `lib/enderecos.dart` é um porte, não um arquivo original
 
 O esquema de letras e números das prateleiras (`A–F` na EDR-300, `1–72` na
-Estante Parede, `A1` nos ganchos intercalados da MagnoJet…) foi portado de
+Estante Parede, `A1` nos ganchos intercalados da MagnoJet, `A–F/G–L/M–R` nos
+degraus do Expositor de Madeira E24…) foi portado de
 `lib/models.dart` do repositório Gôndolas. **As constantes precisam continuar
 idênticas às de lá:** os dois apps leem as mesmas linhas do banco, e uma
 divergência manda o conferente para a prateleira errada sem erro nenhum
