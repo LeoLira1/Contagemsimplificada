@@ -209,7 +209,11 @@ class _BlocoEndereco extends StatelessWidget {
           Row(
             children: [
               Icon(
-                endereco.ehGondola ? Icons.hexagon_outlined : Icons.shelves,
+                endereco.ehGondola
+                    ? Icons.hexagon_outlined
+                    : endereco.area == AreaLocal.loja
+                        ? Icons.shelves
+                        : Icons.warehouse_outlined,
                 size: 15,
                 color: CoresCamda.azul,
               ),

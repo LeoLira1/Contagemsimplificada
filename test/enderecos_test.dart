@@ -217,4 +217,101 @@ void main() {
       expect(a.chave, isNot(b.chave));
     });
   });
+
+  group('Expositor de Madeira (E24)', () {
+    test('3 degraus × 6: A–F em cima, G–L no meio, M–R embaixo (igual ao Gôndolas e ao MCP)', () {
+      expect(letraEstanteCelula(24, 0, 2), 'A');
+      expect(letraEstanteCelula(24, 5, 2), 'F');
+      expect(letraEstanteCelula(24, 0, 1), 'G');
+      // ADJUVANTE ACTER 5L (271793) e TAG PHOS 5L (275461), degrau de baixo:
+      // eram J e N quando o E24 caía na estante padrão (4 × 3).
+      expect(letraEstanteCelula(24, 0, 0), 'M');
+      expect(letraEstanteCelula(24, 4, 0), 'Q');
+      expect(letraEstanteCelula(24, 5, 0), 'R');
+      expect(nomeEstrutura('estante', 24), 'Expositor de Madeira');
+    });
+  });
+
+  group('Galpão, barracão, ilha e mostruário', () {
+    test('rack do galpão nunca vira palete "P" nem estante', () {
+      const e = EnderecoProduto(
+        produtoCodigo: '271793',
+        localTipo: 'galpao',
+        localNum: 121,
+        faceOuColuna: 0,
+        andarOuNivel: 3,
+        quantidade: 112,
+      );
+      expect(e.compacto, 'Galpão · posição 121 · nível 3');
+      expect(e.estrutura, 'Galpão');
+      expect(e.posicao, 'Posição 121 · Nível 3');
+      expect(e.area, AreaLocal.galpao);
+      expect(e.removido, isFalse);
+      // posição 3 ou 4 do galpão não é a estante removida 3/4
+      const g3 = EnderecoProduto(produtoCodigo: '1', localTipo: 'galpao', localNum: 3, faceOuColuna: 0, andarOuNivel: 1);
+      expect(g3.removido, isFalse);
+    });
+
+    test('palete do barracão pelo rótulo', () {
+      const e = EnderecoProduto(produtoCodigo: '1', localTipo: 'barracao', localNum: 12, faceOuColuna: 0, andarOuNivel: 0, rotulo: 'BAR-07');
+      expect(e.compacto, 'Barracão · BAR-07');
+      expect(e.posicao, 'Palete BAR-07');
+      expect(e.area, AreaLocal.barracao);
+      const semRotulo = EnderecoProduto(produtoCodigo: '1', localTipo: 'barracao', localNum: 12, faceOuColuna: 0, andarOuNivel: 0);
+      expect(semRotulo.compacto, 'Barracão · id 12');
+    });
+
+    test('ilha e mostruário com os rótulos do MCP', () {
+      const ilha = EnderecoProduto(produtoCodigo: '1', localTipo: 'estante', localNum: 22, faceOuColuna: 1, andarOuNivel: 2);
+      expect(ilha.compacto, 'Ilha·3-2');
+      expect(ilha.estrutura, 'Ilha de paletes');
+      const mostr = EnderecoProduto(produtoCodigo: '1', localTipo: 'estante', localNum: 23, faceOuColuna: 0, andarOuNivel: 3);
+      expect(mostr.compacto, 'E23·4');
+      expect(mostr.area, AreaLocal.loja);
+    });
+  });
+
+  group('Ordem da caminhada', () {
+    EnderecoProduto end(String tipo, int num, [int fc = 0, int an = 0]) =>
+        EnderecoProduto(produtoCodigo: '1', localTipo: tipo, localNum: num, faceOuColuna: fc, andarOuNivel: an);
+
+    test('loja pelo mapa 3D, depois o que não está no mapa, barracão e galpão', () {
+      final lista = [
+        end('galpao', 9, 0, 1),
+        end('galpao', 121, 0, 1),
+        end('galpao', 121, 0, 3),
+        end('barracao', 5),
+        end('estante', 22),
+        end('estante', 101),
+        end('estante', 5),
+        end('estante', 1),
+        end('estante', 20, 1, 3),
+        end('estante', 16),
+        end('gondola', 12),
+        end('gondola', 5, 1),
+        end('gondola', 1),
+      ]..shuffle(math.Random(7));
+      lista.sort((a, b) => compararOrdemRota(a.ordemRota, b.ordemRota));
+      expect(lista.map((e) => e.compacto).toList(), [
+        'G1·F0·A1',
+        'G5·F1·A1',
+        'G12·F0·A1',
+        'E16·42',
+        'E20·B',
+        'E1·J',
+        'E5·J',
+        'P101·1',
+        'Ilha·1-1',
+        'Barracão · id 5',
+        'Galpão · posição 9 · nível 1',
+        'Galpão · posição 121 · nível 3',
+        'Galpão · posição 121 · nível 1',
+      ]);
+    });
+
+    test('a ordem da loja cobre cada peça do mapa uma vez', () {
+      expect(caminhadaLoja.toSet().length, caminhadaLoja.length);
+      expect(caminhadaLoja.where((k) => k.startsWith('G')).length, 12);
+    });
+  });
 }

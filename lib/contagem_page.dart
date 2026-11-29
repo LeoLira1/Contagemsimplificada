@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'config_page.dart';
 import 'contagem_service.dart';
 import 'divergencia_sheet.dart';
+import 'enderecos.dart';
 import 'fila_gravacao.dart';
 import 'fila_gravacao_ui.dart';
 import 'gravacao_lote.dart';
@@ -351,46 +352,40 @@ class _ContagemPageState extends State<ContagemPage>
       grupos.putIfAbsent(chave, () => []).add(item);
     }
 
-    final chaves = grupos.keys.toList()..sort(_compararGrupos);
-    return [for (final c in chaves) (c, grupos[c]!)];
+    if (_agrupamento == Agrupamento.categoria) {
+      final chaves = grupos.keys.toList()..sort();
+      return [for (final c in chaves) (c, grupos[c]!)];
+    }
+    // Por local: três grupos fixos — LOJA, BARRACÃO, GALPÃO — e os sem
+    // endereço no fim. Dentro de cada um, os itens na ordem da caminhada pelo
+    // primeiro endereço (gôndolas, estantes, expositores, paletes e ilha pelo
+    // mapa 3D da loja; barracão por palete; galpão por posição e nível).
+    return [
+      for (final area in AreaLocal.values)
+        if (grupos[nomeArea[area]!] != null)
+          (
+            nomeArea[area]!,
+            grupos[nomeArea[area]!]!
+              ..sort((a, b) => compararOrdemRota(
+                  a.enderecosValidos.first.ordemRota,
+                  b.enderecosValidos.first.ordemRota)),
+          ),
+      if (grupos[_grupoSemEndereco] != null)
+        (_grupoSemEndereco, grupos[_grupoSemEndereco]!),
+    ];
   }
 
-  /// Nome do grupo por local — a estrutura do primeiro endereço válido. Os
-  /// sem endereço vão para um grupo próprio, no fim: o conferente precisa
-  /// procurá-los, então não devem se misturar a um corredor definido.
+  /// Grupo por local: a ÁREA do primeiro endereço válido (os endereços já vêm
+  /// na ordem da caminhada, então quem está na loja e no galpão fica na LOJA e
+  /// mostra o galpão no "também em"). Os sem endereço vão para um grupo
+  /// próprio, no fim: o conferente precisa procurá-los.
   String _grupoLocalDe(ItemContagem item) {
     final enderecos = item.enderecosValidos;
     if (enderecos.isEmpty) return _grupoSemEndereco;
-    return enderecos.first.estrutura;
+    return nomeArea[enderecos.first.area]!;
   }
 
   static const _grupoSemEndereco = 'Sem endereço cadastrado';
-
-  int _compararGrupos(String a, String b) {
-    if (_agrupamento == Agrupamento.categoria) return a.compareTo(b);
-    // Por local: gôndolas primeiro (é onde se entra na loja), depois o resto
-    // em ordem alfabética, e os sem endereço sempre por último.
-    if (a == _grupoSemEndereco) return 1;
-    if (b == _grupoSemEndereco) return -1;
-    final aGondola = a.startsWith('Gôndola');
-    final bGondola = b.startsWith('Gôndola');
-    if (aGondola != bGondola) return aGondola ? -1 : 1;
-    // "Gôndola 10" depois de "Gôndola 9": compara o número quando os prefixos
-    // são iguais, senão a ordem alfabética joga o 10 antes do 2.
-    final numA = _numeroFinal(a);
-    final numB = _numeroFinal(b);
-    if (numA != null && numB != null) {
-      final prefA = a.substring(0, a.length - numA.toString().length);
-      final prefB = b.substring(0, b.length - numB.toString().length);
-      if (prefA == prefB) return numA.compareTo(numB);
-    }
-    return a.compareTo(b);
-  }
-
-  static int? _numeroFinal(String s) {
-    final m = RegExp(r'(\d+)$').firstMatch(s);
-    return m == null ? null : int.tryParse(m.group(1)!);
-  }
 
   // ───────────────────────────────────────────────────────────────────────────
 
