@@ -156,8 +156,9 @@ flutter test
 
 O projeto Android **não** é versionado: o CI roda `flutter create` e copia a
 pasta `android/`, para nenhum binário (como o `gradle-wrapper.jar`) entrar no
-git — mesma escolha do repositório Gôndolas. Todo push no branch de trabalho
-gera APK e publica uma release.
+git — mesma escolha do repositório Gôndolas. Todo push na `main` (a branch
+principal) gera APK e publica uma release. O `flutter analyze` do CI roda com
+`--no-fatal-infos`: erros e warnings param o build, avisos "info" não.
 
 ### `lib/enderecos.dart` é um porte, não um arquivo original
 
