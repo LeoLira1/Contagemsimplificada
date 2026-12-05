@@ -721,6 +721,11 @@ class ContagemService {
   ///
   /// `confirmado_em` é coluna de migração do dashboard: onde ela não existe,
   /// regrava sem ela em vez de derrubar a confirmação inteira.
+  ///
+  /// `qtd_estoque` passa a ser o saldo do `estoque_mestre` no momento da
+  /// confirmação (igual ao `atualizar_item_contagem` do dashboard): é contra
+  /// ele que o upload do dashboard (`popular_contagem`) decide se o item
+  /// reabre. Saldo igual no próximo upload → o item continua conferido.
   Future<void> _marcarItem(
     LibsqlClient client,
     int id,
@@ -732,13 +737,19 @@ class ContagemService {
     try {
       final stmt = await client.prepare(
         'UPDATE contagem_itens SET status = ?, motivo = ?, '
-        'qtd_divergencia = ?, confirmado_em = ? WHERE id = ?',
+        'qtd_divergencia = ?, confirmado_em = ?, '
+        'qtd_estoque = COALESCE((SELECT em.qtd_sistema FROM estoque_mestre em '
+        'WHERE em.codigo = contagem_itens.codigo), qtd_estoque) '
+        'WHERE id = ?',
       );
       await stmt.query(positional: [status, motivo, qtdDivergencia, agora, id]);
     } catch (_) {
       final stmt = await client.prepare(
         'UPDATE contagem_itens SET status = ?, motivo = ?, '
-        'qtd_divergencia = ? WHERE id = ?',
+        'qtd_divergencia = ?, '
+        'qtd_estoque = COALESCE((SELECT em.qtd_sistema FROM estoque_mestre em '
+        'WHERE em.codigo = contagem_itens.codigo), qtd_estoque) '
+        'WHERE id = ?',
       );
       await stmt.query(positional: [status, motivo, qtdDivergencia, id]);
     }
