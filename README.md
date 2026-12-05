@@ -103,6 +103,11 @@ e deixa escolher entre **confirmar a existente** (sem criar registro novo) ou
 **registrar adicional** — mesma escolha que o dashboard oferece. Sem isso, a
 mesma falta entraria duas vezes e o saldo do cooperado dobraria.
 
+Nos dois casos o `contagem_itens.qtd_estoque` recebe o saldo do
+`estoque_mestre` daquele momento. O dashboard compara esse valor com o saldo
+de cada upload de planilha: igual, o item continua conferido; diferente, volta
+para pendente.
+
 O inventário cíclico se atualiza sozinho: os triggers `trig_contagem_to_cicli`
 e `trig_contagem_status_ciclo`, criados pelo dashboard, disparam na mudança de
 status. Por isso o app grava o `estoque_mestre` **antes** de `contagem_itens` —
