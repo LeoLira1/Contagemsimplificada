@@ -154,6 +154,7 @@ class ItemCard extends StatelessWidget {
                     qtd: item.qtdEstoque,
                     parcelas: item.temVariosCodigos ? item.codigos : null,
                     incerto: item.temVariosCodigos && !item.vinculadoNoMapa,
+                    vendaAguardando: item.vendaAguardando,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -329,15 +330,63 @@ class _Quantidade extends StatelessWidget {
   /// `mapa_produtos` — o total pode estar incompleto.
   final bool incerto;
 
+  /// Venda que o TOTVS ainda não baixou: o número grande vira o que deve
+  /// estar na prateleira, e a conta aparece embaixo.
+  final int vendaAguardando;
+
   const _Quantidade({
     required this.qtd,
     this.parcelas,
     this.incerto = false,
+    this.vendaAguardando = 0,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = parcelas;
+    if (vendaAguardando > 0) {
+      final esperada = qtd - vendaAguardando < 0 ? 0 : qtd - vendaAguardando;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              const Text(
+                'conte ',
+                style: TextStyle(color: CoresCamda.ambar, fontSize: 13),
+              ),
+              Text(
+                '$esperada',
+                style: const TextStyle(
+                  color: CoresCamda.ambar,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'monospace',
+                  height: 1,
+                ),
+              ),
+              const SizedBox(width: 5),
+              const Text(
+                'un',
+                style: TextStyle(color: CoresCamda.textoApagado, fontSize: 13),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'sistema $qtd − vendeu $vendaAguardando (TOTVS sem baixa)',
+            style: const TextStyle(
+              color: CoresCamda.textoFraco,
+              fontSize: 11.5,
+              fontFamily: 'monospace',
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

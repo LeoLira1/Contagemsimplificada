@@ -84,6 +84,12 @@ class ItemContagem {
   /// de todos os códigos do grupo.
   final List<EnderecoProduto> enderecos;
 
+  /// Unidades vendidas que o TOTVS ainda não baixou do saldo (tabela
+  /// `contagem_vendas_aguardando` do dashboard, somada nos códigos do grupo).
+  /// O saldo do sistema ainda inclui essas unidades, mas elas já saíram da
+  /// prateleira.
+  final int vendaAguardando;
+
   const ItemContagem({
     required this.ids,
     required this.codigoAncora,
@@ -96,7 +102,17 @@ class ItemContagem {
     required this.motivo,
     required this.observacoes,
     required this.enderecos,
+    this.vendaAguardando = 0,
   });
+
+  /// O que deve estar na prateleira: o saldo do sistema menos a venda que o
+  /// TOTVS ainda não baixou. É contra este número que o conferente conta.
+  int get qtdEsperada {
+    final e = qtdEstoque - vendaAguardando;
+    return e < 0 ? 0 : e;
+  }
+
+  bool get temVendaAguardando => vendaAguardando > 0;
 
   /// Identidade estável do card para as chaves de widget e o controle de
   /// gravação em andamento.
@@ -120,6 +136,7 @@ class ItemContagem {
         motivo: motivo,
         observacoes: observacoes,
         enderecos: enderecos ?? this.enderecos,
+        vendaAguardando: vendaAguardando,
       );
 
   ItemContagem comEnderecos(List<EnderecoProduto> novos) =>
@@ -223,6 +240,7 @@ class ContagemService {
         agruparItens(linhas: linhas, mestre: mestre, mapa: mapa);
 
     final enderecos = await _carregarEnderecos(client);
+    final aguardando = await _carregarVendasAguardando(client);
     final itens = [
       for (final g in agrupados)
         ItemContagem(
@@ -240,6 +258,10 @@ class ContagemService {
           // prateleira, e quem está endereçado no Gôndolas costuma ser o
           // código irmão, não o que veio na lista.
           enderecos: _enderecosDoGrupo(g.codigos, enderecos),
+          vendaAguardando: g.codigos.fold<int>(
+            0,
+            (s, c) => s + (aguardando[normalizarCodigo(c.codigo)] ?? 0),
+          ),
         ),
     ];
 
@@ -266,6 +288,30 @@ class ContagemService {
     // Local; os outros vão para o "também em".
     juntos.sort((a, b) => compararOrdemRota(a.ordemRota, b.ordemRota));
     return juntos;
+  }
+
+  /// Vendas que o TOTVS ainda não baixou: código normalizado → unidades.
+  /// A tabela é do dashboard e pode não existir numa base antiga; sem ela,
+  /// o card mostra só o saldo, como antes.
+  Future<Map<String, int>> _carregarVendasAguardando(
+      LibsqlClient client) async {
+    try {
+      final rows = (await (await client.prepare(
+        'SELECT codigo, vendido FROM contagem_vendas_aguardando '
+        'WHERE vendido > 0',
+      ))
+          .query()) as List<dynamic>;
+      final out = <String, int>{};
+      for (final dynamic row in rows) {
+        if (row is! Map<String, dynamic>) continue;
+        final cod = normalizarCodigo(_asString(row['codigo']));
+        if (cod.isEmpty) continue;
+        out[cod] = (out[cod] ?? 0) + _asInt(row['vendido']);
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<List<LinhaContagem>> _carregarLinhas(LibsqlClient client) async {

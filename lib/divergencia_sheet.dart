@@ -101,7 +101,9 @@ class _FolhaDivergenciaState extends State<_FolhaDivergencia> {
   int? get _diferenca {
     final contada = _qtdContada;
     if (contada == null) return null;
-    return contada - widget.item.qtdEstoque;
+    // Com venda que o TOTVS ainda não baixou, compara com o que deve estar
+    // na prateleira — senão a venda vira falta e o cooperado paga duas vezes.
+    return contada - widget.item.qtdEsperada;
   }
 
   bool get _podeConfirmar {
@@ -160,7 +162,8 @@ class _FolhaDivergenciaState extends State<_FolhaDivergencia> {
               ),
               const SizedBox(height: 2),
               Text(
-                '${item.codigos.map((c) => c.codigo).join(" + ")}   ·   sistema: ${item.qtdEstoque} un',
+                '${item.codigos.map((c) => c.codigo).join(" + ")}   ·   sistema: ${item.qtdEstoque} un'
+                '${item.temVendaAguardando ? "   ·   vendeu ${item.vendaAguardando} sem baixa → esperado ${item.qtdEsperada}" : ""}',
                 style: const TextStyle(
                   color: CoresCamda.textoFraco,
                   fontSize: 13,
@@ -212,7 +215,11 @@ class _FolhaDivergenciaState extends State<_FolhaDivergencia> {
                 ),
               ),
               const SizedBox(height: 10),
-              _ResumoDiferenca(diferenca: d, qtdSistema: item.qtdEstoque),
+              _ResumoDiferenca(
+                diferenca: d,
+                qtdSistema: item.qtdEsperada,
+                esperado: item.temVendaAguardando,
+              ),
               const SizedBox(height: 18),
 
               const Text(
@@ -279,7 +286,14 @@ class _ResumoDiferenca extends StatelessWidget {
   final int? diferenca;
   final int qtdSistema;
 
-  const _ResumoDiferenca({required this.diferenca, required this.qtdSistema});
+  /// True quando [qtdSistema] já desconta venda que o TOTVS não baixou.
+  final bool esperado;
+
+  const _ResumoDiferenca({
+    required this.diferenca,
+    required this.qtdSistema,
+    this.esperado = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -325,8 +339,8 @@ class _ResumoDiferenca extends StatelessWidget {
           Expanded(
             child: Text(
               sobra
-                  ? 'SOBRA de ${d.abs()} un (sistema tem $qtdSistema)'
-                  : 'FALTA de ${d.abs()} un (sistema tem $qtdSistema)',
+                  ? 'SOBRA de ${d.abs()} un (${esperado ? 'esperado' : 'sistema tem'} $qtdSistema)'
+                  : 'FALTA de ${d.abs()} un (${esperado ? 'esperado' : 'sistema tem'} $qtdSistema)',
               style: TextStyle(
                 color: cor,
                 fontSize: 13.5,
