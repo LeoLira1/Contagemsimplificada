@@ -13,6 +13,7 @@ ItemContagem _item({
     CodigoDoGrupo(codigo: '10432', quantidade: 24, naLista: true),
   ],
   bool vinculadoNoMapa = true,
+  int vendaAguardando = 0,
 }) =>
     ItemContagem(
       ids: const [1],
@@ -26,6 +27,7 @@ ItemContagem _item({
       motivo: motivo,
       observacoes: observacoes,
       enderecos: enderecos,
+      vendaAguardando: vendaAguardando,
     );
 
 Widget _envolver(Widget filho) => MaterialApp(
@@ -186,5 +188,37 @@ void main() {
 
     expect(find.text('24'), findsOneWidget);
     expect(find.textContaining('total pode estar incompleto'), findsNothing);
+  });
+
+  testWidgets('venda sem baixa do TOTVS: o card manda contar o esperado',
+      (tester) async {
+    final item = _item(
+      codigos: const [
+        CodigoDoGrupo(codigo: '276743', quantidade: 86, naLista: true),
+      ],
+      vendaAguardando: 60,
+    );
+    expect(item.qtdEsperada, 26);
+    expect(item.temVendaAguardando, isTrue);
+
+    await tester.pumpWidget(_envolver(ItemCard(
+      item: item,
+      onCerta: () {},
+      onDivergencia: () {},
+    )));
+
+    expect(find.text('26'), findsOneWidget);
+    expect(find.text('86'), findsNothing);
+    expect(find.textContaining('sistema 86 − vendeu 60'), findsOneWidget);
+  });
+
+  test('venda maior que o saldo não deixa o esperado negativo', () {
+    final item = _item(
+      codigos: const [
+        CodigoDoGrupo(codigo: '1', quantidade: 5, naLista: true),
+      ],
+      vendaAguardando: 9,
+    );
+    expect(item.qtdEsperada, 0);
   });
 }
